@@ -335,3 +335,9 @@ body.lb-open{overflow:hidden}
 @media (min-width:760px){.idbtn{max-width:736px;margin-left:auto;margin-right:auto}}
 .idb .hz2{color:#b3261e;font-weight:600;font-size:calc(12.5px*var(--fs))}
 body.dark .idb .hz2{color:#ff9b8a}
+
+/* Share this app (More tab) */
+.applink{display:flex;gap:14px;align-items:center}
+.applink img{flex:0 0 auto;width:132px;height:132px;background:#fff;padding:6px;border-radius:10px;border:1px solid var(--line)}
+.applink a{display:block;word-break:break-all;font-size:calc(13.5px*var(--fs));margin-bottom:10px}
+.applinkbtns{display:flex;flex-wrap:wrap;gap:6px}

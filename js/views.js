@@ -113,10 +113,28 @@ export function showBadgesTab() {
 }
 
 /* ====================== More tab ====================== */
+/* The public address, used for sharing even when the app runs from a copy elsewhere.
+   icons/app-qr.svg encodes this same link. */
+const APP_URL = "https://lmendro7.github.io/Mendro_Santa_Ynez_Scavenger_Hunt/";
 export function showMoreTab() {
   const s = stats("*");
   const unsaved = OBS.size - (prefs.backupCount || 0);
   $("#v-more").innerHTML = `
+    <section class="card appshare">
+      <h3>Share this app</h3>
+      <p class="dim">Send the link to family and friends, or let them scan the code from your screen.</p>
+      <div class="applink">
+        <img src="icons/app-qr.svg" alt="QR code for the app's link" width="132" height="132">
+        <div>
+          <a href="${APP_URL}" target="_blank" rel="noopener" id="appUrl">${APP_URL.replace(/^https:\/\//, "").replace(/\/$/, "")}</a>
+          <div class="applinkbtns">
+            <button class="btn" id="copyApp">\u{1F4CB} Copy link</button>
+            ${navigator.share ? `<button class="btn" id="shareApp">\u{1F4E4} Share</button>` : ""}
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section class="card">
       <h3>Players</h3>
       <p class="dim">Hunting as a family or team on one phone? Add each person. New finds are logged as the selected player.</p>
@@ -198,6 +216,12 @@ export function showMoreTab() {
   $("#imp").onclick = () => { $("#impFile").value = ""; $("#impFile").click(); };
   $("#shareFinds").onclick = shareFinds;
   $("#card").onclick = summaryCard;
+  $("#copyApp").onclick = async () => {
+    try { await navigator.clipboard.writeText(APP_URL); toast("Link copied"); }
+    catch (e) { prompt("Copy this link:", APP_URL); }
+  };
+  if ($("#shareApp")) $("#shareApp").onclick = () =>
+    navigator.share({ title: "Mendro Scavenger Hunt", text: "A nature scavenger hunt for the Santa Ynez area", url: APP_URL }).catch(() => {});
   $("#dlAll").onclick = runOffline;
   $("#optBig").onchange = e => { prefs.big = e.target.checked; savePrefs(); emit("display"); };
   $("#optDark").onchange = e => { prefs.dark = e.target.checked; savePrefs(); emit("display"); };
