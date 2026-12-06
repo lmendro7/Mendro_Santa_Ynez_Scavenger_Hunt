@@ -2,8 +2,9 @@
 import { AREA, BY_SCI, photoURL } from "./store.js";
 import { GROUPS, KINDS, esc, fmtDate, prefs } from "./util.js";
 
-const LEAFLET_CSS = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
-const LEAFLET_JS = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
+// Leaflet 1.9.4, bundled in vendor/ so maps never depend on a CDN.
+const LEAFLET_CSS = "vendor/leaflet/leaflet.css";
+const LEAFLET_JS = "vendor/leaflet/leaflet.js";
 const CSS_SRI = "sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=";
 const JS_SRI = "sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=";
 
@@ -13,10 +14,10 @@ export function loadLeaflet() {
   if (loading) return loading;
   loading = new Promise(res => {
     const css = document.createElement("link");
-    css.rel = "stylesheet"; css.href = LEAFLET_CSS; css.integrity = CSS_SRI; css.crossOrigin = "";
+    css.rel = "stylesheet"; css.href = LEAFLET_CSS; css.integrity = CSS_SRI;
     document.head.appendChild(css);
     const s = document.createElement("script");
-    s.src = LEAFLET_JS; s.integrity = JS_SRI; s.crossOrigin = "";
+    s.src = LEAFLET_JS; s.integrity = JS_SRI;
     s.onload = () => res(window.L || null);
     s.onerror = () => { loading = null; res(null); };
     document.head.appendChild(s);
@@ -43,7 +44,7 @@ function layers(L) {
 export async function makeMap(el, { zoom = 11, center, controls = true } = {}) {
   const L = await loadLeaflet();
   if (!L) {
-    el.innerHTML = '<div class="mapoff">The map needs a connection the first time it opens.</div>';
+    el.innerHTML = '<div class="mapoff">The map couldn\'t load. Try reopening the app.</div>';
     return null;
   }
   el.innerHTML = "";

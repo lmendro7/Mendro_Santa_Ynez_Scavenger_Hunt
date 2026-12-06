@@ -1,5 +1,5 @@
 /* Offline support.
- *   shell : the app's own files plus Leaflet (stale-while-revalidate)
+ *   shell : the app's own files, including bundled Leaflet (stale-while-revalidate)
  *   imgs  : reference photos from iNaturalist / Wikimedia (cache-first)
  *   tiles : map tiles you've viewed (cache-first)
  * The photo and tile caches drop the least recently used entries when full.
@@ -7,7 +7,7 @@
  */
 "use strict";
 
-const SHELL = "mendro-shell-v6";
+const SHELL = "mendro-shell-v7";
 const IMGS = "mendro-imgs-v1";
 const TILES = "mendro-tiles-v1";
 const LIMITS = { [IMGS]: 1200, [TILES]: 1500 };
@@ -15,17 +15,14 @@ const KEEP = [SHELL, IMGS, TILES];
 
 const ASSETS = [
   "./", "./index.html", "./app.css", "./data.js", "./manifest.webmanifest", "./icon.svg",
+  "./icons/icon-192.png", "./icons/icon-512.png", "./icons/maskable-512.png",
+  "./icons/apple-touch-icon.png", "./icons/favicon-64.png",
   "./js/app.js", "./js/util.js", "./js/store.js", "./js/refs.js", "./js/game.js",
-  "./js/maps.js", "./js/ui.js", "./js/species.js", "./js/views.js"
-];
-const CDN = [
-  "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css",
-  "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
-  "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
-  "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png",
-  "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
-  "https://unpkg.com/leaflet@1.9.4/dist/images/layers.png",
-  "https://unpkg.com/leaflet@1.9.4/dist/images/layers-2x.png"
+  "./js/maps.js", "./js/ui.js", "./js/species.js", "./js/views.js",
+  "./vendor/leaflet/leaflet.js", "./vendor/leaflet/leaflet.css",
+  "./vendor/leaflet/images/marker-icon.png", "./vendor/leaflet/images/marker-icon-2x.png",
+  "./vendor/leaflet/images/marker-shadow.png", "./vendor/leaflet/images/layers.png",
+  "./vendor/leaflet/images/layers-2x.png"
 ];
 
 const IMG_HOSTS = ["inaturalist-open-data.s3.amazonaws.com", "static.inaturalist.org", "upload.wikimedia.org"];
@@ -37,7 +34,6 @@ self.addEventListener("install", e => {
   e.waitUntil((async () => {
     const c = await caches.open(SHELL);
     await Promise.all(ASSETS.map(p => c.add(new Request(abs(p), { cache: "reload" })).catch(() => {})));
-    await Promise.all(CDN.map(u => c.add(new Request(u, { mode: "cors" })).catch(() => {})));
     await self.skipWaiting();
   })());
 });
@@ -103,9 +99,9 @@ self.addEventListener("fetch", e => {
   }
 
   const sameOrigin = url.origin === self.location.origin;
-  if (sameOrigin || url.hostname === "unpkg.com") {
+  if (sameOrigin) {
     const clean = new URL(url.href);
-    if (sameOrigin) clean.search = "";
+    clean.search = "";
     const key = new Request(clean.href);
     e.respondWith((async () => {
       const c = await caches.open(SHELL);

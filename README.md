@@ -50,10 +50,12 @@ Plain HTML, CSS and JavaScript modules: no build step and no dependencies to ins
 | `js/game.js` | Points, seasons, badges, challenges |
 | `js/views.js` | Map, Badges and More tabs; backup, restore and sharing |
 | `js/ui.js` | Bottom sheets and the photo viewer |
+| `icons/`, `icon.svg` | App icons: PNGs for phone home screens (iPhone needs `apple-touch-icon.png`), SVG for browser tabs |
+| `vendor/leaflet/` | Leaflet 1.9.4 map library, bundled so maps don't depend on a CDN (BSD-2 license in the folder) |
 | `sw.js` | Offline support. Bump `SHELL` when you change the list of files. |
 
 To run it locally, serve the folder with any static server, for example `python -m http.server`, and open `http://localhost:8000`. The camera and location need `https://` or `localhost`.
 
 ## Credits
 
-Reference photos come from [iNaturalist](https://www.inaturalist.org), and each one is credited to its photographer in the photo viewer. Summaries come from [Wikipedia](https://en.wikipedia.org). Maps are © OpenStreetMap contributors, OpenTopoMap and Esri. Maps use [Leaflet](https://leafletjs.com).
+Reference photos come from [iNaturalist](https://www.inaturalist.org), and each one is credited to its photographer in the photo viewer. Summaries come from [Wikipedia](https://en.wikipedia.org). Maps are © OpenStreetMap contributors, OpenTopoMap and Esri. Maps use [Leaflet](https://leafletjs.com), included under its BSD-2 license.
