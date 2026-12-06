@@ -1,5 +1,5 @@
 /* The Map, Badges and More tabs, plus backup / sharing. */
-import { $, esc, GROUPS, KINDS, fmtDate, toast, prefs, savePrefs, emit, on, downloadBlob, blobToDataURL } from "./util.js";
+import { $, esc, GROUPS, KINDS, fmtDate, toast, prefs, savePrefs, emit, on, downloadBlob, blobToDataURL, saveFile, isIOS, isInstalled } from "./util.js";
 import { SPECIES, BY_SCI, OBS, visibleFinds, get, put, saveFind, photoURL, AREA } from "./store.js";
 import { makeMap, findMarker, findPopup, playerColor } from "./maps.js";
 import { stats, badgeStatus, checkNewBadges } from "./game.js";
@@ -133,9 +133,15 @@ export function showMoreTab() {
 
     <section class="card">
       <h3>Share &amp; back up</h3>
-      ${unsaved >= 1 ? `<p class="note">${unsaved} find${unsaved > 1 ? "s" : ""} since your last backup.</p>` : ""}
+      <ul class="safe" id="safe">
+        <li class="${prefs.backupAt && unsaved < 1 ? "ok" : unsaved >= 1 ? "warn" : ""}">${prefs.backupAt
+          ? `Last backup ${fmtDate(prefs.backupAt, false)}${unsaved >= 1 ? ` · ${unsaved} new find${unsaved > 1 ? "s" : ""} since` : " · up to date"}.`
+          : OBS.size ? `Not backed up yet. ${OBS.size} find${OBS.size > 1 ? "s are" : " is"} only on this device.` : "Nothing to back up yet."}</li>
+        <li id="persist">Checking storage…</li>
+        ${isIOS() && !isInstalled() ? `<li class="warn">On iPhone, Safari can clear a website's saved data if it isn't opened for a few weeks. <b>Add this app to your Home Screen</b> (tap Share <span aria-hidden="true">⬆</span>, then "Add to Home Screen") to keep your finds safe.</li>` : ""}
+      </ul>
       <div class="grid2">
-        <button class="btn" id="exp">⬇ Full backup<small>finds + photos</small></button>
+        <button class="btn" id="exp">⬇ Full backup<small>finds + photos${matchMedia("(pointer: coarse)").matches ? ", save to Files or Drive" : ""}</small></button>
         <button class="btn" id="imp">⬆ Restore / import<small>backup or shared finds</small></button>
         <button class="btn" id="shareFinds">\u{1F4E4} Share finds<small>small file, no photos</small></button>
         <button class="btn" id="card">\u{1F5BC}️ Summary card<small>image to send family</small></button>
@@ -197,6 +203,15 @@ export function showMoreTab() {
   $("#optDark").onchange = e => { prefs.dark = e.target.checked; savePrefs(); emit("display"); };
   $("#optLoc").onchange = e => { prefs.saveLoc = e.target.checked; savePrefs(); };
   root.querySelector(".hz").onclick = e => { const b = e.target.closest("[data-sp]"); if (b) openSpecies(b.dataset.sp); };
+  const ps = $("#persist");
+  if (navigator.storage && navigator.storage.persisted) {
+    navigator.storage.persisted().then(async ok => {
+      if (!ok && navigator.storage.persist) ok = await navigator.storage.persist().catch(() => false);
+      ps.className = ok ? "ok" : "";
+      ps.textContent = ok ? "This browser has agreed not to clear your finds."
+        : "This browser may clear saved data if the device runs low on space. Regular backups keep your finds safe.";
+    }).catch(() => ps.remove());
+  } else ps.remove();
   if (navigator.storage && navigator.storage.estimate) {
     navigator.storage.estimate().then(est => {
       $("#storage").textContent = `Using ${((est.usage || 0) / 1048576).toFixed(1)} MB on this device.`;
@@ -241,8 +256,9 @@ async function exportBackup() {
       if (b) photos[o.id] = await blobToDataURL(b);
     }
     const out = { app: "mendro-hunt", v: 2, kind: "backup", exported: new Date().toISOString(), players: prefs.players, obs, photos };
-    downloadBlob(new Blob([JSON.stringify(out)], { type: "application/json" }), `mendro-hunt-backup-${stamp()}.json`);
-    prefs.backupCount = OBS.size; savePrefs();
+    const how = await saveFile(new Blob([JSON.stringify(out)], { type: "application/json" }), `mendro-hunt-backup-${stamp()}.json`);
+    if (how === "cancelled") { toast("Backup not saved"); return; }
+    prefs.backupCount = OBS.size; prefs.backupAt = Date.now(); savePrefs();
     emit("backup");
     toast(`Backup saved: ${obs.length} finds, ${Object.keys(photos).length} photos`);
   } catch (e) { console.error(e); toast("Backup failed"); }

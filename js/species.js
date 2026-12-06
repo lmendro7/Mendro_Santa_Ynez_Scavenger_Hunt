@@ -9,7 +9,7 @@ import { inSeason, checkNewBadges } from "./game.js";
 /* ---------- photo picking (camera or library) ---------- */
 const camInput = $("#file"), libInput = $("#pickFile");
 let pickResolve = null;
-function pick(fromCamera) {
+export function pick(fromCamera) {
   const input = fromCamera ? camInput : libInput;
   return new Promise(res => {
     pickResolve = res;

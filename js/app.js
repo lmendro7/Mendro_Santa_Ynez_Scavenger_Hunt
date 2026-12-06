@@ -1,10 +1,11 @@
 /* Entry point: header, filters, the species list, tabs and startup. */
-import { $, $$, esc, GROUPS, toast, prefs, savePrefs, on, emit } from "./util.js";
+import { $, $$, esc, GROUPS, toast, prefs, savePrefs, on, emit, isIOS, isInstalled } from "./util.js";
 import { SPECIES, BY_SCI, CHALLENGES, OBS, openDB, loadFinds, findsFor, photoURL } from "./store.js";
 import { getRef, cachedRef, setImg } from "./refs.js";
 import { stats, inSeason, badgeStatus } from "./game.js";
 import { openSpecies, openLog, quickPhoto } from "./species.js";
 import { showMapTab, showBadgesTab, showMoreTab, importFile } from "./views.js";
+import { openIdentify } from "./identify.js";
 
 const listEl = $("#list");
 let filter = "all", query = "", tab = "list";
@@ -41,15 +42,29 @@ $("#viewer").addEventListener("change", e => {
 on("viewer", () => { refreshCards(); updateHeader(); refreshTab(); });
 on("players", updateHeader);
 
-/* Remind people to back up: phones can clear site data, and photos can't be recovered. */
-function updateBanner() {
+/* Keep finds safe. Phones can clear site data, and photos can't be recovered,
+   so nudge for a backup after 10 new finds or when unsaved finds are 2 weeks old.
+   On iPhone in Safari, also suggest adding the app to the Home Screen. */
+const DAY = 864e5;
+function backupDue() {
   const n = OBS.size - (prefs.backupCount || 0);
+  if (n <= 0) return 0;
+  if (n >= 10) return n;
+  const since = prefs.backupAt || Math.min(...[...OBS.values()].map(o => o.ts || Date.now()));
+  return Date.now() - since > 14 * DAY ? n : 0;
+}
+function updateBanner() {
   const b = $("#banner");
-  if (n >= 10) {
+  const n = backupDue();
+  if (n && !(prefs.backupSnooze > Date.now())) {
     b.hidden = false;
-    b.innerHTML = `<span>\u{1F4BE} ${n} finds since your last backup.</span><button class="btn tiny" id="bkNow">Back up</button><button class="mini" id="bkLater" aria-label="Dismiss">✕</button>`;
+    b.innerHTML = `<span>\u{1F4BE} ${n} find${n > 1 ? "s" : ""} not backed up yet${prefs.backupAt ? "" : " (they're only on this device)"}.</span><button class="btn tiny" id="bkNow">Back up</button><button class="mini" id="bkLater" aria-label="Remind me later">✕</button>`;
     $("#bkNow").onclick = () => { emit("tab", "more"); setTimeout(() => $("#exp") && $("#exp").click(), 50); };
-    $("#bkLater").onclick = () => { prefs.backupCount = OBS.size - 5; savePrefs(); updateBanner(); };
+    $("#bkLater").onclick = () => { prefs.backupSnooze = Date.now() + 3 * DAY; savePrefs(); updateBanner(); };
+  } else if (isIOS() && !isInstalled() && Date.now() - (prefs.installTipAt || 0) > 14 * DAY) {
+    b.hidden = false;
+    b.innerHTML = `<span>\u{1F4F2} Add this app to your Home Screen so Safari doesn't clear your finds: tap Share <span aria-hidden="true">⬆</span>, then "Add to Home Screen".</span><button class="mini" id="tipX" aria-label="Dismiss">✕</button>`;
+    $("#tipX").onclick = () => { prefs.installTipAt = Date.now(); savePrefs(); updateBanner(); };
   } else b.hidden = true;
 }
 on("backup", updateBanner);
@@ -199,6 +214,7 @@ listEl.addEventListener("click", e => {
 });
 
 $("#q").addEventListener("input", e => { query = e.target.value; applyFilter(); });
+$("#idBtn").addEventListener("click", openIdentify);
 
 /* ---------- tabs ---------- */
 function refreshTab() {
