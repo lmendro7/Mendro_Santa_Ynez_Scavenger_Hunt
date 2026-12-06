@@ -1,83 +1,120 @@
+/* Offline support.
+ *   shell : the app's own files plus Leaflet (stale-while-revalidate)
+ *   imgs  : reference photos from iNaturalist / Wikimedia (cache-first)
+ *   tiles : map tiles you've viewed (cache-first)
+ * The photo and tile caches drop the least recently used entries when full.
+ * Bump SHELL when changing the file list so phones pick up the new version.
+ */
 "use strict";
 
-var SHELL = "mendro-shell-v4";
-var IMGS = "mendro-refs-v2";
-var IMG_MAX = 150;
-var ASSETS = ["./", "./index.html", "./app.css", "./app.js", "./data.js",
-              "./manifest.webmanifest", "./icon.svg"];
+const SHELL = "mendro-shell-v6";
+const IMGS = "mendro-imgs-v1";
+const TILES = "mendro-tiles-v1";
+const LIMITS = { [IMGS]: 1200, [TILES]: 1500 };
+const KEEP = [SHELL, IMGS, TILES];
 
-function abs(p) { return new URL(p, self.location).href; }
+const ASSETS = [
+  "./", "./index.html", "./app.css", "./data.js", "./manifest.webmanifest", "./icon.svg",
+  "./js/app.js", "./js/util.js", "./js/store.js", "./js/refs.js", "./js/game.js",
+  "./js/maps.js", "./js/ui.js", "./js/species.js", "./js/views.js"
+];
+const CDN = [
+  "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css",
+  "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
+  "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
+  "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png",
+  "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
+  "https://unpkg.com/leaflet@1.9.4/dist/images/layers.png",
+  "https://unpkg.com/leaflet@1.9.4/dist/images/layers-2x.png"
+];
 
-self.addEventListener("install", function (e) {
-  e.waitUntil(caches.open(SHELL).then(function (c) {
-    return Promise.all(ASSETS.map(function (p) {
-      return c.add(new Request(abs(p), { cache: "reload" }))["catch"](function () {});
-    }));
-  }).then(function () { return self.skipWaiting(); }));
+const IMG_HOSTS = ["inaturalist-open-data.s3.amazonaws.com", "static.inaturalist.org", "upload.wikimedia.org"];
+const TILE_HOSTS = /(^|\.)(tile\.opentopomap\.org|tile\.openstreetmap\.org|server\.arcgisonline\.com)$/;
+
+const abs = p => new URL(p, self.location).href;
+
+self.addEventListener("install", e => {
+  e.waitUntil((async () => {
+    const c = await caches.open(SHELL);
+    await Promise.all(ASSETS.map(p => c.add(new Request(abs(p), { cache: "reload" })).catch(() => {})));
+    await Promise.all(CDN.map(u => c.add(new Request(u, { mode: "cors" })).catch(() => {})));
+    await self.skipWaiting();
+  })());
 });
 
-self.addEventListener("activate", function (e) {
-  e.waitUntil(caches.keys().then(function (ks) {
-    return Promise.all(ks.map(function (k) {
-      if (k !== SHELL && k !== IMGS) return caches["delete"](k);
-    }));
-  }).then(function () { return self.clients.claim(); }));
+self.addEventListener("activate", e => {
+  e.waitUntil((async () => {
+    for (const k of await caches.keys()) if (!KEEP.includes(k)) await caches.delete(k);
+    await self.clients.claim();
+  })());
 });
 
-function trim(c) {
-  c.keys().then(function (ks) {
-    var over = ks.length - IMG_MAX;
-    for (var i = 0; i < over; i++) c["delete"](ks[i]);
-  });
+/* Cache-first with least-recently-used trimming: a hit is re-inserted so it
+   moves to the end of the key list, and trimming removes from the front. */
+async function cacheFirst(name, req) {
+  const c = await caches.open(name);
+  const hit = await c.match(req);
+  if (hit) {
+    c.delete(req).then(() => c.put(req, hit.clone())).catch(() => {});
+    return hit;
+  }
+  try {
+    const res = await fetch(req);
+    if (res && (res.ok || res.type === "opaque")) {
+      await c.put(req, res.clone()).catch(() => {});
+      trim(c, LIMITS[name]);
+    }
+    return res;
+  } catch (err) {
+    return Response.error();
+  }
 }
 
-self.addEventListener("fetch", function (e) {
-  var req = e.request;
-  if (req.method !== "GET") return;
-  var url = new URL(req.url);
+let trimming = false;
+async function trim(c, max) {
+  if (trimming || !max) return;
+  trimming = true;
+  try {
+    const keys = await c.keys();
+    for (let i = 0; i < keys.length - max; i++) await c.delete(keys[i]);
+  } finally { trimming = false; }
+}
 
-  if (url.hostname === "upload.wikimedia.org") {
-    e.respondWith(caches.open(IMGS).then(function (c) {
-      return c.match(req).then(function (hit) {
-        if (hit) return hit;
-        return fetch(req).then(function (res) {
-          if (res && (res.ok || res.type === "opaque")) {
-            c.put(req, res.clone())["catch"](function () {});
-            trim(c);
-          }
-          return res;
-        })["catch"](function () { return Response.error(); });
-      });
-    }));
-    return;
-  }
+self.addEventListener("fetch", e => {
+  const req = e.request;
+  if (req.method !== "GET") return;
+  const url = new URL(req.url);
+
+  if (IMG_HOSTS.includes(url.hostname)) { e.respondWith(cacheFirst(IMGS, req)); return; }
+  if (TILE_HOSTS.test(url.hostname)) { e.respondWith(cacheFirst(TILES, req)); return; }
 
   if (req.mode === "navigate") {
-    e.respondWith(caches.open(SHELL).then(function (c) {
-      return fetch(req).then(function (res) {
-        if (res && res.ok) c.put(abs("./index.html"), res.clone())["catch"](function () {});
+    e.respondWith((async () => {
+      const c = await caches.open(SHELL);
+      try {
+        const res = await fetch(req);
+        if (res && res.ok) c.put(abs("./index.html"), res.clone()).catch(() => {});
         return res;
-      })["catch"](function () {
-        return c.match(abs("./index.html")).then(function (hit) {
-          return hit || c.match(abs("./"));
-        });
-      });
-    }));
+      } catch (err) {
+        return (await c.match(abs("./index.html"))) || (await c.match(abs("./"))) || Response.error();
+      }
+    })());
     return;
   }
 
-  if (url.origin === self.location.origin) {
-    var clean = new URL(url.href);
-    clean.search = "";
-    var r2 = new Request(clean.href);
-    e.respondWith(caches.open(SHELL).then(function (c) {
-      return c.match(r2).then(function (hit) {
-        var net = fetch(req).then(function (res) {
-          if (res && res.ok) c.put(r2, res.clone())["catch"](function () {});
-          return res;
-        })["catch"](function () { return hit; });
-        return hit || net;
-      });
-    }));
+  const sameOrigin = url.origin === self.location.origin;
+  if (sameOrigin || url.hostname === "unpkg.com") {
+    const clean = new URL(url.href);
+    if (sameOrigin) clean.search = "";
+    const key = new Request(clean.href);
+    e.respondWith((async () => {
+      const c = await caches.open(SHELL);
+      const hit = await c.match(key);
+      const net = fetch(req).then(res => {
+        if (res && res.ok) c.put(key, res.clone()).catch(() => {});
+        return res;
+      }).catch(() => hit || Response.error());
+      return hit || net;
+    })());
   }
 });
