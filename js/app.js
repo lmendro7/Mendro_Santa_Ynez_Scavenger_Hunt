@@ -276,5 +276,7 @@ async function boot() {
   }
   render();
   updateHeader();
+  // PROTOTYPE, throwaway: camera-first logging, only with ?variant= in the URL.
+  if (new URLSearchParams(location.search).has("variant")) import("./prototype-camera.js").then(m => m.start());
 }
 boot();
