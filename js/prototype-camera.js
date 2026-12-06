@@ -5,7 +5,8 @@
  * as the next button?
  *
  * Three versions of the list page, switched with ?variant=A|B|C and the bar at
- * the top of the screen (or the ← → keys). Without ?variant= nothing here runs.
+ * the top of the screen (or the ← → keys). #variant-B in the address works too.
+ * Without either, nothing here runs.
  *
  *   A  Camera on every card: big camera button, folder next to it. After the
  *      photo, one sheet asks how you found it, then shows the details.
@@ -42,7 +43,8 @@ let variant = "A";
 
 /* ---------- start ---------- */
 export function start() {
-  const v = (new URLSearchParams(location.search).get("variant") || "A").toUpperCase();
+  const h = location.hash.match(/variant-([a-z])/i);
+  const v = ((h && h[1]) || new URLSearchParams(location.search).get("variant") || "A").toUpperCase();
   variant = VARIANTS[v] ? v : "A";
   document.body.dataset.proto = variant;
   injectCSS();
@@ -65,9 +67,11 @@ function switcher() {
   document.body.appendChild(bar);
   const go = d => {
     const i = (keys.indexOf(variant) + d + keys.length) % keys.length;
-    const u = new URL(location.href);
-    u.searchParams.set("variant", keys[i]);
-    location.replace(u);
+    if (new URLSearchParams(location.search).has("variant")) {
+      const u = new URL(location.href);
+      u.searchParams.set("variant", keys[i]);
+      location.replace(u);
+    } else { location.hash = "variant-" + keys[i]; location.reload(); }
   };
   bar.addEventListener("click", e => { const b = e.target.closest("[data-d]"); if (b) go(+b.dataset.d); });
   document.addEventListener("keydown", e => {
