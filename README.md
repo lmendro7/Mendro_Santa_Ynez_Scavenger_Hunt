@@ -52,6 +52,7 @@ Plain HTML, CSS and JavaScript modules: no build step and no dependencies to ins
 | `js/ui.js` | Bottom sheets and the photo viewer |
 | `icons/`, `icon.svg` | App icons: PNGs for phone home screens (iPhone needs `apple-touch-icon.png`), SVG for browser tabs |
 | `vendor/leaflet/` | Leaflet 1.9.4 map library, bundled so maps don't depend on a CDN (BSD-2 license in the folder) |
+| `js/identify.js` | "What is it?" helper: narrows the list from kind, place, season and clues |
 | `sw.js` | Offline support. Bump `SHELL` when you change the list of files. |
 
 To run it locally, serve the folder with any static server, for example `python -m http.server`, and open `http://localhost:8000`. The camera and location need `https://` or `localhost`.

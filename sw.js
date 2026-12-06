@@ -7,7 +7,7 @@
  */
 "use strict";
 
-const SHELL = "mendro-shell-v7";
+const SHELL = "mendro-shell-v8";
 const IMGS = "mendro-imgs-v1";
 const TILES = "mendro-tiles-v1";
 const LIMITS = { [IMGS]: 1200, [TILES]: 1500 };
@@ -18,7 +18,7 @@ const ASSETS = [
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/maskable-512.png",
   "./icons/apple-touch-icon.png", "./icons/favicon-64.png",
   "./js/app.js", "./js/util.js", "./js/store.js", "./js/refs.js", "./js/game.js",
-  "./js/maps.js", "./js/ui.js", "./js/species.js", "./js/views.js",
+  "./js/maps.js", "./js/ui.js", "./js/species.js", "./js/views.js", "./js/identify.js",
   "./vendor/leaflet/leaflet.js", "./vendor/leaflet/leaflet.css",
   "./vendor/leaflet/images/marker-icon.png", "./vendor/leaflet/images/marker-icon-2x.png",
   "./vendor/leaflet/images/marker-shadow.png", "./vendor/leaflet/images/layers.png",
